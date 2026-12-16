@@ -6,6 +6,10 @@
 <meta name="claude:search" content="Medicine Stock Reminder is a medicine tracker web app. Users create an ID, add medicines with tablets per strip, number of strips and morning/afternoon/evening times, and the app automatically shows how many days the medicine will last. It sends a browser notification two days before stock ends. Animated dark gradient design.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1026">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <style>
 :root{--bg:#0b1026;--card:rgba(255,255,255,.08);--line:rgba(255,255,255,.18);--tx:#eef2ff;--mut:#a9b4d6;--a:#22d3ee;--b:#a855f7;--ok:#34d399;--bad:#fb7185;--blue:#4da3ff;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box}
@@ -22,7 +26,7 @@ h1{text-align:center;font-size:clamp(26px,6vw,42px);margin:10px 0 4px;background
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);margin-bottom:18px;animation:up .6s ease both}
 @keyframes up{from{opacity:0;transform:translateY(18px)}}
 label{display:block;font-size:18px;font-weight:600;color:var(--tx);margin:14px 0 6px}
-input[type=text],input[type=number]{width:100%;padding:14px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--tx);font-size:18px;outline:none;transition:.2s}
+input[type=text],input[type=number],input[type=password]{width:100%;padding:14px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--tx);font-size:18px;outline:none;transition:.2s}
 input:focus{border-color:var(--a);box-shadow:0 0 0 3px rgba(34,211,238,.25)}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media(max-width:560px){.row{grid-template-columns:1fr}}
@@ -58,6 +62,9 @@ tr{animation:up .4s ease both}tbody tr:hover{background:rgba(255,255,255,.06)}
 .modal.on{display:flex}
 .box{max-width:560px;max-height:85vh;overflow:auto;background:#10173a;border:1px solid var(--line);border-radius:18px;padding:22px;animation:up .3s ease both}
 .box,.box h2,.box li,.box p{color:var(--blue)}
+button:disabled{opacity:.6;cursor:wait}
+input[readonly]{opacity:.75;cursor:not-allowed}
+.hint{font-size:14px;color:var(--mut);margin:8px 0 0}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#10173a;border:1px solid var(--bad);color:var(--tx);padding:12px 16px;border-radius:12px;z-index:30;max-width:90%;display:none}
 </style>
 </head>
@@ -72,9 +79,39 @@ tr{animation:up .4s ease both}tbody tr:hover{background:rgba(255,255,255,.06)}
 <div class="tabs"><button id="tCreate">Create ID</button><button class="alt" id="tSearch">Search your medicine by your ID</button></div>
 <label for="uid">Your ID</label>
 <input type="text" id="uid" placeholder="e.g. ram123" autocomplete="off" maxlength="30">
+<label for="pin" id="pinLbl">Create your PIN (4 to 6 digits)</label>
+<input type="password" id="pin" inputmode="numeric" maxlength="6" placeholder="e.g. 1234" autocomplete="off">
+<div id="cpWrap"><label for="pin2">Confirm your PIN</label>
+<input type="password" id="pin2" inputmode="numeric" maxlength="6" placeholder="Enter the PIN again" autocomplete="off"></div>
+<div id="emWrap"><label for="em">Enter your email ID (we send a PIN reset link here if you forget your PIN)</label>
+<input type="text" id="em" inputmode="email" placeholder="e.g. name@gmail.com" autocomplete="email" maxlength="254"></div>
 <button class="full" id="goAuth">Create my ID</button>
+<button id="forgot" style="width:100%;margin-top:10px;background:none;border:1px solid var(--blue);color:var(--blue);box-shadow:none" hidden>Forgot PIN?</button>
 </section>
 
+<section class="card" id="reset" hidden>
+<h2 style="margin-top:0">Forgot your PIN?</h2>
+<div id="rs1"><label for="rid">Enter your ID</label>
+<input type="text" id="rid" placeholder="e.g. ram123" autocomplete="off" maxlength="30">
+<label for="rem">Enter the email ID you used for this ID</label>
+<input type="text" id="rem" inputmode="email" placeholder="e.g. name@gmail.com" autocomplete="email" maxlength="254">
+<button class="full" id="sendCode">Send reset link</button></div>
+<div id="rsSent" hidden><div class="auto on">If this ID and email ID match, we have sent a PIN reset link to your email. Open the email and click the link. The link is valid for 30 minutes. Please also check your spam folder.</div>
+<button class="alt" id="resend" style="width:100%;margin-top:10px">Did not get the email? Send again</button></div>
+<button class="alt" id="backLogin" style="width:100%;margin-top:10px">Back to login</button>
+</section>
+<section class="card" id="setpin" hidden>
+<h2 style="margin-top:0">Reset your PIN</h2>
+<div id="spForm"><label for="spId">Your ID</label>
+<input type="text" id="spId" readonly>
+<label for="npin">Create your new PIN (4 to 6 digits)</label>
+<input type="password" id="npin" inputmode="numeric" maxlength="6" placeholder="e.g. 1234" autocomplete="off">
+<label for="npin2">Confirm your new PIN</label>
+<input type="password" id="npin2" inputmode="numeric" maxlength="6" placeholder="Enter the new PIN again" autocomplete="off">
+<button class="full" id="setPin">Set new PIN</button></div>
+<div id="spDone" hidden><div class="auto on" id="spMsg"></div>
+<button class="full" id="goLogin">Go to login</button></div>
+</section>
 <div id="app" hidden>
 <section class="card">
 <div class="bar"><span class="tag" id="who"></span><button class="alt" id="logout">Switch ID</button></div>
@@ -112,75 +149,143 @@ tr{animation:up .4s ease both}tbody tr:hover{background:rgba(255,255,255,.06)}
 
 <script>
 (function(){
-var $=function(i){return document.getElementById(i)};
+var SB_URL="https://txcybdbjkzxtigflcrkl.supabase.co";
+var SB_KEY="sb_publishable_snadOZNHjP42Gdw2CQELgA_fgTLQI5R";
 // ===== SETTING: how many seconds the "This medicine will last..." message stays visible =====
 var AUTO_BOX_SECONDS=8;
 // ===========================================================================================
-var mode="create",cur=null,db={};
-function load(){try{db=JSON.parse(localStorage.getItem("msr_users")||"{}");cur=localStorage.getItem("msr_cur")}catch(e){db={};cur=null}
-Object.keys(db).forEach(function(k){db[k].meds=(db[k].meds||[]).filter(function(m){return m&&m.start})})}
-function save(){try{localStorage.setItem("msr_users",JSON.stringify(db));if(cur)localStorage.setItem("msr_cur",cur);else localStorage.removeItem("msr_cur")}catch(e){}}
+var $=function(i){return document.getElementById(i)};
+var mode="create",cur=null,pin=null,meds=[],pushOK=false;
+var VAPID_PUBLIC="BJfka-sEgLH7u4zxzsK_PJkBXkEFzpG4JXoa_b2V9w89AHhp3wBD70PxwrE0sCyMTNk8zXPM3-EO4QI63hnuPFI";
+var ERR={bad:"Wrong ID or PIN.",locked:"Too many wrong attempts. Please try again after 15 minutes.",exists:"This ID is already taken. Please choose another ID.",badid:"ID must be 3 to 30 characters: small letters, numbers, dot, dash or underscore.",badpin:"PIN must be 4 to 6 digits.",badmed:"Please check the medicine details.",limit:"You have reached the limit of medicines for this ID.",bademail:"Please enter a valid email ID.",wait:"Please wait a minute before asking for another link.",badcode:"This link is invalid or has expired. Please ask for a new reset link."};
+function rpc(fn,args){return fetch(SB_URL+"/rest/v1/rpc/"+fn,{method:"POST",headers:{"apikey":SB_KEY,"Content-Type":"application/json"},body:JSON.stringify(args)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw {msg:(j&&j.message)||"Server error"};return j})})}
+function validEmail(e){return e.length<=254&&/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)}
+function fail(x){toast(x&&x.error?(ERR[x.error]||"Something went wrong."):"Network problem. Please check your internet and try again.")}
+function ss(k,v){try{if(v===null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,v)}catch(e){}}
+function sg(k){try{return sessionStorage.getItem(k)}catch(e){return null}}
 function todayKey(){var d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
 function fmtD(ts){return new Intl.DateTimeFormat("en-GB",{day:"2-digit",month:"2-digit",year:"numeric"}).format(new Date(ts)).replace(/\//g,"-")}
 function fmtT(ts){return new Intl.DateTimeFormat("en-US",{hour:"2-digit",minute:"2-digit",hour12:true}).format(new Date(ts))}
 function esc(t){var d=document.createElement("div");d.textContent=t;return d.innerHTML}
-function toast(m){var t=$("toast");t.textContent=m;t.style.display="block";setTimeout(function(){t.style.display="none"},4500)}
+function toast(m){var t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(window._tt);window._tt=setTimeout(function(){t.style.display="none"},4500)}
 for(var i=0;i<8;i++){var s=document.createElement("span");s.className="pill";s.textContent=i%2?"💊":"🩺";s.style.left=(i*13+3)+"%";s.style.animationDelay=(-i*1.6)+"s";s.style.animationDuration=(10+i*2)+"s";$("pills").appendChild(s)}
 
-function setMode(m){mode=m;$("tCreate").className=m=="create"?"":"alt";$("tSearch").className=m=="search"?"":"alt";$("goAuth").textContent=m=="create"?"Create my ID":"Search my medicines"}
+function setMode(m){mode=m;$("tCreate").className=m=="create"?"":"alt";$("tSearch").className=m=="search"?"":"alt";
+$("cpWrap").hidden=m!="create";$("emWrap").hidden=m!="create";$("forgot").hidden=m!="search";
+$("pinLbl").textContent=m=="create"?"Create your PIN (4 to 6 digits)":"Your PIN";
+$("goAuth").textContent=m=="create"?"Create my ID":"Search my medicines"}
 $("tCreate").onclick=function(){setMode("create")};$("tSearch").onclick=function(){setMode("search")};
+var inReset=false,inLink=false,linkTok=null,linkId=null;
+function openReset(on){inReset=on;if(on){$("rs1").hidden=false;$("rsSent").hidden=true;$("rid").value=$("uid").value}show()}
+$("forgot").onclick=function(){openReset(true)};$("backLogin").onclick=function(){openReset(false)};
+$("resend").onclick=function(){$("rs1").hidden=false;$("rsSent").hidden=true};
+$("sendCode").onclick=function(){
+var id=$("rid").value.trim().toLowerCase(),em=$("rem").value.trim().toLowerCase(),b=$("sendCode");
+if(!id||!em){toast("Please enter your ID and the email ID you used for this ID.");return}
+if(!/^[a-z0-9_.-]{3,30}$/.test(id)){toast(ERR.badid);return}
+if(!validEmail(em)){toast(ERR.bademail);return}
+b.disabled=true;
+rpc("msr_request_reset",{p_id:id,p_email:em}).then(function(r){if(r.error)throw r;$("rs1").hidden=true;$("rsSent").hidden=false}).catch(fail).then(function(){b.disabled=false})};
+$("setPin").onclick=function(){
+var p=$("npin").value,b=$("setPin");
+if(!p||!$("npin2").value){toast("Please fill your new PIN and confirm your new PIN.");return}
+if(!/^[0-9]{4,6}$/.test(p)){toast(ERR.badpin);return}
+if(p!==$("npin2").value){toast("The two PINs do not match.");return}
+b.disabled=true;
+rpc("msr_confirm_reset",{p_id:linkId,p_token:linkTok,p_new_pin:p}).then(function(r){if(r.error)throw r;
+$("spForm").hidden=true;$("spDone").hidden=false;
+$("spMsg").textContent="Your new PIN has been set successfully. Go to your dashboard and log in with ID "+linkId+" and your new PIN.";
+try{history.replaceState(null,"",location.pathname)}catch(e){}}).catch(fail).then(function(){b.disabled=false})};
+$("goLogin").onclick=function(){var id=linkId;cur=null;pin=null;meds=[];ss("msr_cur",null);ss("msr_pin",null);inLink=false;linkTok=null;linkId=null;$("npin").value="";$("npin2").value="";setMode("search");show();$("uid").value=id||"";$("pin").value=""};
+["npin","npin2"].forEach(function(id){$(id).oninput=function(){this.value=this.value.replace(/\D/g,"")};$(id).onkeydown=function(e){if(e.key==="Enter")$("setPin").click()}});
+
+
+["pin","pin2"].forEach(function(id){$(id).oninput=function(){this.value=this.value.replace(/\D/g,"")};$(id).onkeydown=function(e){if(e.key==="Enter")$("goAuth").click()}});
+
+function mapMed(x){return{uid:x.uid,name:x.name,tabs:x.tabs,qty:x.qty,m:x.m,a:x.a,e:x.e,days:x.days,start:x.start_ts}}
+function enter(id,p,list){cur=id;pin=p;meds=list.map(mapMed);ss("msr_cur",id);ss("msr_pin",p);
+try{localStorage.setItem("msr_last",id)}catch(e){}
+$("pin").value="";$("pin2").value="";$("em").value="";show();setupPush()}
+function busy(b){$("goAuth").disabled=b}
 $("goAuth").onclick=function(){
-var id=$("uid").value.trim().toLowerCase();
-if(!id){toast("Please enter an ID");return}
-if(mode=="create"){if(db[id]){toast("This ID already exists. Use search instead.");return}db[id]={meds:[]}}
-else if(!db[id]){toast("ID not found. Create a new ID first.");return}
-cur=id;save();show()};
-$("logout").onclick=function(){cur=null;save();show()};
+var md=mode,id=$("uid").value.trim().toLowerCase(),p=$("pin").value,em=$("em").value.trim().toLowerCase();
+if(md=="create"&&(!id||!p||!$("pin2").value||!em)){toast("Please fill your ID, PIN, confirm PIN and email ID. All are compulsory.");return}
+if(!/^[a-z0-9_.-]{3,30}$/.test(id)){toast(ERR.badid);return}
+if(!/^[0-9]{4,6}$/.test(p)){toast(ERR.badpin);return}
+if(md=="create"){if(p!==$("pin2").value){toast("The two PINs do not match.");return}if(!validEmail(em)){toast(ERR.bademail);return}}
+busy(true);
+var first=md=="create"?rpc("msr_create_user",{p_id:id,p_pin:p,p_email:em}):Promise.resolve({ok:true});
+first.then(function(r){if(r.error)throw r;return rpc("msr_get_meds",{p_id:id,p_pin:p})})
+.then(function(r){if(r.error)throw r;enter(id,p,r.meds)})
+.catch(fail).then(function(){busy(false)})};
+
+
+$("logout").onclick=function(){cur=null;pin=null;meds=[];ss("msr_cur",null);ss("msr_pin",null);show()};
 
 function endTs(m){var d=new Date(m.start);d.setDate(d.getDate()+m.days);return d.getTime()}
 function show(){
-$("auth").hidden=!!cur;$("app").hidden=!cur;
-if(cur){$("who").textContent="ID: "+cur;render();check()}}
+$("auth").hidden=!!cur||inReset||inLink;$("reset").hidden=!!cur||!inReset||inLink;$("setpin").hidden=!inLink;$("app").hidden=!cur||inLink;
+if(cur){$("who").textContent="ID: "+cur;render();check()}
+else{try{$("uid").value=localStorage.getItem("msr_last")||""}catch(e){}}}
 function render(){
-var meds=db[cur].meds,h="";
+var h="";
 if(!meds.length)h='<tr><td colspan="8" class="empty">No medicine yet. Add your first medicine above.</td></tr>';
 meds.forEach(function(m,i){
 var t=[m.m?"Morning":"",m.a?"Afternoon":"",m.e?"Evening":""].filter(Boolean).join(", ");
 var e=endTs(m);
 h+='<tr><td>'+esc(m.name)+'</td><td>'+m.tabs+'</td><td>'+m.qty+'</td><td>'+t+'</td><td>'+m.days+'</td><td class="dt"><b>'+fmtD(m.start)+'</b><br><small>'+fmtT(m.start)+'</small></td><td class="dt end"><b>'+fmtD(e)+'</b><br><small>'+fmtT(e)+'</small></td><td><button class="del" data-i="'+i+'">Delete</button></td></tr>'});
 $("rows").innerHTML=h}
-$("rows").onclick=function(e){var i=e.target.getAttribute("data-i");if(i===null)return;if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent="Sure?";return}db[cur].meds.splice(+i,1);save();render()};
+$("rows").onclick=function(e){var b=e.target,i=b.getAttribute("data-i");if(i===null)return;
+if(!b.dataset.sure){b.dataset.sure=1;b.textContent="Sure?";return}
+b.disabled=true;
+rpc("msr_delete_med",{p_id:cur,p_pin:pin,p_uid:meds[+i].uid}).then(function(r){if(r.error)throw r;meds.splice(+i,1);render()}).catch(function(x){b.disabled=false;fail(x)})};
 
 $("add").onclick=function(){
 var name=$("mn").value.trim(),tabs=parseInt($("tabs").value,10),qty=parseInt($("qty").value,10);
 if(!name||!(tabs>0)||!(qty>0)){toast("Please fill medicine name, number of capsule/tablet and quantity");return}
 var m=$("tm").checked,a=$("ta").checked,e=$("te").checked;if(!m&&!a&&!e){toast("Please select at least one time: Morning, Afternoon or Evening");return}
-var times=(m?1:0)+(a?1:0)+(e?1:0),days=Math.floor(tabs*qty/times);
-var box=$("auto");box.className="auto on";
+var st=Date.now(),btn=$("add");btn.disabled=true;
+rpc("msr_add_med",{p_id:cur,p_pin:pin,p_name:name,p_tabs:tabs,p_qty:qty,p_m:m,p_a:a,p_e:e,p_start:st}).then(function(r){
+if(r.error)throw r;
+var days=r.days,box=$("auto");box.className="auto on";
 box.textContent=days<1?"This medicine will last less than 1 day.":"This medicine will last "+days+" day"+(days==1?"":"s")+".";
 clearTimeout(window._rt);window._rt=setTimeout(function(){box.className="auto";box.textContent="This box will fill automatically"},AUTO_BOX_SECONDS*1000);
-db[cur].meds.push({name:name,tabs:tabs,qty:qty,m:m,a:a,e:e,days:days,start:Date.now(),notified:""});
-save();$("mn").value="";$("tabs").value="";$("qty").value="";$("tm").checked=false;$("ta").checked=false;$("te").checked=false;render();check()};
+meds.push({uid:r.uid,name:name,tabs:tabs,qty:qty,m:m,a:a,e:e,days:days,start:st});
+$("mn").value="";$("tabs").value="";$("qty").value="";$("tm").checked=false;$("ta").checked=false;$("te").checked=false;
+render();check()}).catch(fail).then(function(){btn.disabled=false})};
 
+function nget(){try{return JSON.parse(localStorage.getItem("msr_notified")||"{}")}catch(e){return{}}}
 function check(){
-if(!cur)return;var tk=todayKey(),ch=false;
-db[cur].meds.forEach(function(m){
-var left=endTs(m)-Date.now();
-if(left<=2*864e5&&m.notified!==tk){
+if(!cur)return;var tk=todayKey(),n=nget(),ch=false;
+meds.forEach(function(m){
+var key=cur+":"+m.uid,left=endTs(m)-Date.now();
+if(left<=2*864e5&&n[key]!==tk){
 var msg=left<=0?m.name+" has run out. Please refill.":m.name+" will finish in "+Math.ceil(left/864e5)+" day(s), on "+fmtD(endTs(m))+". Refill soon!";
 toast("💊 "+msg);
-try{if("Notification" in window&&Notification.permission==="granted")new Notification("Medicine Stock Reminder",{body:msg})}catch(x){}
-m.notified=tk;ch=true}});
-if(ch){save();render()}}
+try{if(!pushOK&&"Notification" in window&&Notification.permission==="granted")new Notification("Medicine Stock Reminder",{body:msg})}catch(x){}
+n[key]=tk;ch=true}});
+if(ch){try{localStorage.setItem("msr_notified",JSON.stringify(n))}catch(x){}}}
 setInterval(check,60000);
 
-function askPerm(){try{if("Notification" in window&&Notification.permission==="default")Notification.requestPermission()}catch(e){}}
+function askPerm(){try{if("Notification" in window&&Notification.permission==="default"){var q=Notification.requestPermission(function(p){if(p==="granted")setupPush()});if(q&&q.then)q.then(function(p){if(p==="granted")setupPush()})}}catch(e){}}
+function b64u(t){var p="=".repeat((4-t.length%4)%4),b=(t+p).replace(/-/g,"+").replace(/_/g,"/"),r=atob(b),o=new Uint8Array(r.length);for(var i=0;i<r.length;i++)o[i]=r.charCodeAt(i);return o}
+function setupPush(){
+if(!cur||!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)||Notification.permission!=="granted")return;
+navigator.serviceWorker.register("sw.js").then(function(){return navigator.serviceWorker.ready}).then(function(reg){
+return reg.pushManager.getSubscription().then(function(sub){return sub||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUBLIC)})})})
+.then(function(sub){var j=sub.toJSON();return rpc("msr_save_push",{p_id:cur,p_pin:pin,p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth,p_tz:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"})})
+.then(function(r){pushOK=!!(r&&r.ok)}).catch(function(){})}
 function info(t,b){$("mt").textContent=t;$("mb").innerHTML=b;$("modal").classList.add("on")}
 $("mc").onclick=function(){$("modal").classList.remove("on")};
-$("bp").onclick=function(){info("Privacy Policy","<p>We collect only what you type: your ID, medicine names, tablets per strip, number of strips and timings, plus your notification permission.</p><ul><li>Data is saved in your own browser on this device.</li><li>We do not ask for your name, phone number or health records.</li><li>We do not sell or share your information.</li><li>Clearing browser data will remove your list.</li></ul>")};
-$("bd").onclick=function(){info("Disclaimer","<p>This app only helps you track stock and remind you to refill.</p><ul><li>It is not medical advice.</li><li>Always follow your doctor’s instructions for dose and timing.</li><li>The number of days is an estimate based on what you enter (one tablet per selected time).</li><li>Dates and times are shown in your device’s local time zone.</li><li>Reminders may not appear if notifications are blocked or the browser is closed.</li></ul>")};
+$("bp").onclick=function(){info("Privacy Policy","<p>We collect only what you type: your ID, PIN, email ID, medicine names, tablets per strip, number of strips and timings, plus your notification permission.</p><ul><li>Your ID and medicine list are saved in a secure online database, so you can open them again from any device.</li><li>Your PIN is stored only in encrypted form. Nobody, including us, can read it.</li><li>Your email ID is used only to send you a PIN reset link if you forget your PIN.</li><li>If you allow notifications, your device’s notification address is saved so we can remind you 2 days before a medicine runs out, even when the website is closed.</li><li>We do not ask for your name, phone number or health records.</li><li>We do not sell or share your information.</li><li>Please do not share your PIN with anyone.</li></ul>")};
+$("bd").onclick=function(){info("Disclaimer","<p>This app only helps you track stock and remind you to refill.</p><ul><li>It is not medical advice.</li><li>Always follow your doctor’s instructions for dose and timing.</li><li>The number of days is an estimate based on what you enter (one tablet per selected time).</li><li>Dates and times are shown in your device’s local time zone.</li><li>If you forget your PIN, we email a reset link (valid for 30 minutes) to your registered email ID so you can set a new PIN.</li><li>Reminders may not appear if notifications are blocked on your device. On iPhone, first add the website to the Home Screen.</li></ul>")};
 document.addEventListener("click",askPerm,{once:true});
-load();if(cur&&!db[cur])cur=null;show();askPerm();
+
+try{var q=new URLSearchParams(location.search),qt=q.get("reset"),qi=(q.get("id")||"").toLowerCase();
+if(qt&&/^[a-f0-9]{32}$/.test(qt)&&/^[a-z0-9_.-]{3,30}$/.test(qi)){inLink=true;linkTok=qt;linkId=qi;$("spId").value=qi}}catch(e){}
+setMode("create");show();askPerm();
+var sc=sg("msr_cur"),sp=sg("msr_pin");
+if(sc&&sp){rpc("msr_get_meds",{p_id:sc,p_pin:sp}).then(function(r){if(r.error)throw r;enter(sc,sp,r.meds)}).catch(function(){ss("msr_cur",null);ss("msr_pin",null)})}
 })();
 </script>
 </body>
