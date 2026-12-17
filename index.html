@@ -64,6 +64,10 @@ tr{animation:up .4s ease both}tbody tr:hover{background:rgba(255,255,255,.06)}
 .box,.box h2,.box li,.box p{color:var(--blue)}
 button:disabled{opacity:.6;cursor:wait}
 input[readonly]{opacity:.75;cursor:not-allowed}
+.err{color:var(--bad);font-size:16px;margin:8px 0 0}
+.load{margin-top:12px;color:var(--mut);font-size:16px}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--a);border-radius:50%;animation:rot .8s linear infinite;vertical-align:-3px;margin-right:8px}
+@keyframes rot{to{transform:rotate(360deg)}}
 .hint{font-size:14px;color:var(--mut);margin:8px 0 0}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#10173a;border:1px solid var(--bad);color:var(--tx);padding:12px 16px;border-radius:12px;z-index:30;max-width:90%;display:none}
 </style>
@@ -84,7 +88,8 @@ input[readonly]{opacity:.75;cursor:not-allowed}
 <div id="cpWrap"><label for="pin2">Confirm your PIN</label>
 <input type="password" id="pin2" inputmode="numeric" maxlength="6" placeholder="Enter the PIN again" autocomplete="off"></div>
 <div id="emWrap"><label for="em">Enter your email ID (we send a PIN reset link here if you forget your PIN)</label>
-<input type="text" id="em" inputmode="email" placeholder="e.g. name@gmail.com" autocomplete="email" maxlength="254"></div>
+<input type="text" id="em" inputmode="email" placeholder="e.g. name@gmail.com" autocomplete="email" maxlength="254">
+<p class="err" id="emErr" hidden></p></div>
 <button class="full" id="goAuth">Create my ID</button>
 <button id="forgot" style="width:100%;margin-top:10px;background:none;border:1px solid var(--blue);color:var(--blue);box-shadow:none" hidden>Forgot PIN?</button>
 </section>
@@ -95,8 +100,10 @@ input[readonly]{opacity:.75;cursor:not-allowed}
 <input type="text" id="rid" placeholder="e.g. ram123" autocomplete="off" maxlength="30">
 <label for="rem">Enter the email ID you used for this ID</label>
 <input type="text" id="rem" inputmode="email" placeholder="e.g. name@gmail.com" autocomplete="email" maxlength="254">
-<button class="full" id="sendCode">Send reset link</button></div>
-<div id="rsSent" hidden><div class="auto on">If this ID and email ID match, we have sent a PIN reset link to your email. Open the email and click the link. The link is valid for 30 minutes. Please also check your spam folder.</div>
+<p class="err" id="rsErr" hidden></p>
+<button class="full" id="sendCode">Send reset link</button>
+<div class="load" id="rsLoad" hidden><span class="spin"></span>Checking your ID and email ID. Please wait...</div></div>
+<div id="rsSent" hidden><div class="auto on">We have sent a PIN reset link to your email. Open the email and click the link. The link is valid for 30 minutes. Please also check your spam folder.</div>
 <button class="alt" id="resend" style="width:100%;margin-top:10px">Did not get the email? Send again</button></div>
 <button class="alt" id="backLogin" style="width:100%;margin-top:10px">Back to login</button>
 </section>
@@ -157,9 +164,11 @@ var AUTO_BOX_SECONDS=8;
 var $=function(i){return document.getElementById(i)};
 var mode="create",cur=null,pin=null,meds=[],pushOK=false;
 var VAPID_PUBLIC="BJfka-sEgLH7u4zxzsK_PJkBXkEFzpG4JXoa_b2V9w89AHhp3wBD70PxwrE0sCyMTNk8zXPM3-EO4QI63hnuPFI";
-var ERR={bad:"Wrong ID or PIN.",locked:"Too many wrong attempts. Please try again after 15 minutes.",exists:"This ID is already taken. Please choose another ID.",badid:"ID must be 3 to 30 characters: small letters, numbers, dot, dash or underscore.",badpin:"PIN must be 4 to 6 digits.",badmed:"Please check the medicine details.",limit:"You have reached the limit of medicines for this ID.",bademail:"Please enter a valid email ID.",wait:"Please wait a minute before asking for another link.",badcode:"This link is invalid or has expired. Please ask for a new reset link."};
+var ERR={bad:"Wrong ID or PIN.",locked:"Too many wrong attempts. Please try again after 15 minutes.",exists:"This ID is already taken. Please choose another ID.",badid:"ID must be 3 to 30 characters: small letters, numbers, dot, dash or underscore.",badpin:"PIN must be 4 to 6 digits.",badmed:"Please check the medicine details.",limit:"You have reached the limit of medicines for this ID.",bademail:"Please enter a valid email ID.",nomatch:"Please enter a valid email ID. This email ID does not match your ID.",wait:"Please wait a minute before asking for another link.",badcode:"This link is invalid or has expired. Please ask for a new reset link."};
 function rpc(fn,args){return fetch(SB_URL+"/rest/v1/rpc/"+fn,{method:"POST",headers:{"apikey":SB_KEY,"Content-Type":"application/json"},body:JSON.stringify(args)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw {msg:(j&&j.message)||"Server error"};return j})})}
-function validEmail(e){return e.length<=254&&/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)}
+function validEmail(e){return e.length<=254&&/^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i.test(e)}
+function msgErr(id,t){var e=$(id);e.textContent=t||"";e.hidden=!t}
+var EMAIL_FORMAT_MSG="Please correct your email ID format. Example: name@gmail.com";
 function fail(x){toast(x&&x.error?(ERR[x.error]||"Something went wrong."):"Network problem. Please check your internet and try again.")}
 function ss(k,v){try{if(v===null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,v)}catch(e){}}
 function sg(k){try{return sessionStorage.getItem(k)}catch(e){return null}}
@@ -181,11 +190,16 @@ $("forgot").onclick=function(){openReset(true)};$("backLogin").onclick=function(
 $("resend").onclick=function(){$("rs1").hidden=false;$("rsSent").hidden=true};
 $("sendCode").onclick=function(){
 var id=$("rid").value.trim().toLowerCase(),em=$("rem").value.trim().toLowerCase(),b=$("sendCode");
-if(!id||!em){toast("Please enter your ID and the email ID you used for this ID.");return}
-if(!/^[a-z0-9_.-]{3,30}$/.test(id)){toast(ERR.badid);return}
-if(!validEmail(em)){toast(ERR.bademail);return}
-b.disabled=true;
-rpc("msr_request_reset",{p_id:id,p_email:em}).then(function(r){if(r.error)throw r;$("rs1").hidden=true;$("rsSent").hidden=false}).catch(fail).then(function(){b.disabled=false})};
+msgErr("rsErr","");
+if(!id||!em){msgErr("rsErr","Please enter your ID and the email ID you used for this ID.");return}
+if(!/^[a-z0-9_.-]{3,30}$/.test(id)){msgErr("rsErr",ERR.badid);return}
+if(!validEmail(em)){msgErr("rsErr",EMAIL_FORMAT_MSG);return}
+b.disabled=true;b.textContent="Checking...";$("rsLoad").hidden=false;
+rpc("msr_request_reset",{p_id:id,p_email:em}).then(function(r){
+if(r.error){if(r.error=="nomatch"){msgErr("rsErr",ERR.nomatch);return}throw r}
+$("rs1").hidden=true;$("rsSent").hidden=false})
+.catch(fail).then(function(){b.disabled=false;b.textContent="Send reset link";$("rsLoad").hidden=true})};
+$("rem").oninput=function(){msgErr("rsErr","")};$("rid").oninput=function(){msgErr("rsErr","")};$("em").oninput=function(){msgErr("emErr","")};
 $("setPin").onclick=function(){
 var p=$("npin").value,b=$("setPin");
 if(!p||!$("npin2").value){toast("Please fill your new PIN and confirm your new PIN.");return}
@@ -212,7 +226,7 @@ var md=mode,id=$("uid").value.trim().toLowerCase(),p=$("pin").value,em=$("em").v
 if(md=="create"&&(!id||!p||!$("pin2").value||!em)){toast("Please fill your ID, PIN, confirm PIN and email ID. All are compulsory.");return}
 if(!/^[a-z0-9_.-]{3,30}$/.test(id)){toast(ERR.badid);return}
 if(!/^[0-9]{4,6}$/.test(p)){toast(ERR.badpin);return}
-if(md=="create"){if(p!==$("pin2").value){toast("The two PINs do not match.");return}if(!validEmail(em)){toast(ERR.bademail);return}}
+if(md=="create"){if(p!==$("pin2").value){toast("The two PINs do not match.");return}if(!validEmail(em)){msgErr("emErr",EMAIL_FORMAT_MSG);return}}
 busy(true);
 var first=md=="create"?rpc("msr_create_user",{p_id:id,p_pin:p,p_email:em}):Promise.resolve({ok:true});
 first.then(function(r){if(r.error)throw r;return rpc("msr_get_meds",{p_id:id,p_pin:p})})
