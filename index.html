@@ -79,6 +79,9 @@ body.locked .wrap{display:none}
 #gate{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(12,20,16,.96);overflow:auto}
 #gate[hidden]{display:none}
 .gcard{max-width:520px;width:100%;text-align:center;margin:0}.gcard h2{margin-top:0}.gcard .btnrow{justify-content:center}
+.pw{position:relative}.pw input{padding-right:52px}
+.pw .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;box-shadow:none;border:0;padding:8px 10px;border-radius:8px;color:var(--mut);display:flex;align-items:center;cursor:pointer}
+.pw .eye:hover,.pw .eye:active{transform:translateY(-50%);box-shadow:none;color:var(--tx)}
 .hint{font-size:14px;color:var(--mut);margin:8px 0 0}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#121a16;border:1px solid var(--bad);color:var(--tx);padding:12px 16px;border-radius:12px;z-index:30;max-width:90%;display:none}
 </style>
@@ -276,7 +279,7 @@ $("logout").onclick=doLogout;
 
 function endTs(m){var d=new Date(m.start);d.setDate(d.getDate()+m.days);return d.getTime()}
 function show(){
-$("auth").hidden=!!cur||inReset||inLink;$("reset").hidden=!!cur||!inReset||inLink;$("setpin").hidden=!inLink;$("app").hidden=!cur||inLink;
+hidePins();$("auth").hidden=!!cur||inReset||inLink;$("reset").hidden=!!cur||!inReset||inLink;$("setpin").hidden=!inLink;$("app").hidden=!cur||inLink;
 if(cur){$("who").textContent="ID: "+cur;render();check();updateNotifUI()}
 else{try{$("uid").value=localStorage.getItem("msr_last")||""}catch(e){}}}
 function render(){
@@ -333,9 +336,11 @@ $("gAllow").onclick=function(){try{var q=Notification.requestPermission(function
 $("gCheck").onclick=gateCheck;$("gReload").onclick=function(){location.reload()};
 function saveSess(id,p){try{localStorage.setItem("msr_sess",JSON.stringify({id:id,pin:p}));localStorage.setItem("msr_seen",String(Date.now()))}catch(e){}}
 function clearSess(){try{localStorage.removeItem("msr_sess");localStorage.removeItem("msr_seen")}catch(e){}}
-function readSess(){try{var s=JSON.parse(localStorage.getItem("msr_sess")||"null"),t=Number(localStorage.getItem("msr_seen")||0);if(s&&s.id&&s.pin&&Date.now()-t<=SESSION_SECONDS*1000)return s}catch(e){}return null}
+function readSess(){try{var s=JSON.parse(localStorage.getItem("msr_sess")||"null"),t=Number(localStorage.getItem("msr_seen")||0);if(s&&s.id&&s.pin&&(Date.now()-t<=SESSION_SECONDS*1000||holdActive()))return s}catch(e){}return null}
 function markSeen(){try{localStorage.setItem("msr_seen",String(Date.now()))}catch(e){}}
-function doLogout(){cur=null;pin=null;meds=[];clearSess();show()}
+function holdActive(){try{return Number(localStorage.getItem("msr_hold")||0)>Date.now()}catch(e){return false}}
+function setHold(on){try{if(on)localStorage.setItem("msr_hold",String(Date.now()+10*60*1000));else localStorage.removeItem("msr_hold")}catch(e){}}
+function doLogout(){cur=null;pin=null;meds=[];setHold(false);clearSess();show()}
 setInterval(function(){if(cur&&!document.hidden)markSeen()},5000);
 ["click","keydown","touchstart"].forEach(function(ev){document.addEventListener(ev,function(){if(cur&&!document.hidden)markSeen()},{passive:true})});
 window.addEventListener("pagehide",function(){if(cur)markSeen()});
@@ -343,7 +348,15 @@ document.addEventListener("visibilitychange",function(){
 if(!cur)return;
 if(document.hidden){markSeen();return}
 var t=0;try{t=Number(localStorage.getItem("msr_seen")||0)}catch(e){}
-if(Date.now()-t>SESSION_SECONDS*1000){doLogout();toast("For your security you were logged out. Please log in again.")}else{markSeen()}});
+if(Date.now()-t>SESSION_SECONDS*1000&&!holdActive()){doLogout();toast("For your security you were logged out. Please log in again.")}else{markSeen()}});
+var EYE_SHOW='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+var EYE_HIDE='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 19c-6.5 0-10-7-10-7a18.5 18.5 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+function addEyes(){document.querySelectorAll('input[type="password"]').forEach(function(inp){
+var w=document.createElement("div");w.className="pw";inp.parentNode.insertBefore(w,inp);w.appendChild(inp);
+var b=document.createElement("button");b.type="button";b.className="eye";b.setAttribute("aria-label","Show PIN");b.innerHTML=EYE_SHOW;
+b.onclick=function(){var showing=inp.type==="text";inp.type=showing?"password":"text";b.innerHTML=showing?EYE_SHOW:EYE_HIDE;b.setAttribute("aria-label",showing?"Show PIN":"Hide PIN")};
+w.appendChild(b)})}
+function hidePins(){document.querySelectorAll(".pw input").forEach(function(i){i.type="password"});document.querySelectorAll(".pw .eye").forEach(function(b){b.innerHTML=EYE_SHOW;b.setAttribute("aria-label","Show PIN")})}
 function updateNotifUI(){
 var c=$("notifCard"),t=$("nText");
 if(!cur||pushOK||!notifSupported()||Notification.permission!=="granted"){c.hidden=true;return}
@@ -351,26 +364,26 @@ c.hidden=false;t.textContent="Reminders are not set up on this device yet. Pleas
 $("nEnable").onclick=function(){setupPush()};
 
 function dOpen(step){$("dmodal").classList.add("on");["d1","d2","d3"].forEach(function(x,i){$(x).hidden=(i+1)!==step});msgErr("dErr","")}
-function dClose(){$("dmodal").classList.remove("on");$("dcode").value=""}
+function dClose(){setHold(false);$("dmodal").classList.remove("on");$("dcode").value=""}
 $("delId").onclick=function(){dOpen(1)};
 $("d1c").onclick=dClose;$("d2c").onclick=dClose;
 $("d1ok").onclick=function(){var b=$("d1ok");b.disabled=true;b.textContent="Sending code...";
-rpc("msr_request_delete",{p_id:cur,p_pin:pin}).then(function(r){if(r.error)throw r;dOpen(2)}).catch(fail).then(function(){b.disabled=false;b.textContent="Confirm"})};
+rpc("msr_request_delete",{p_id:cur,p_pin:pin}).then(function(r){if(r.error)throw r;setHold(true);dOpen(2)}).catch(fail).then(function(){b.disabled=false;b.textContent="Confirm"})};
 $("d2ok").onclick=function(){var code=$("dcode").value.replace(/\D/g,""),b=$("d2ok");
 if(code.length!==6){msgErr("dErr","Please enter the 6-digit code from your email.");return}
 b.disabled=true;
 rpc("msr_confirm_delete",{p_id:cur,p_pin:pin,p_code:code}).then(function(r){
 if(r.error){if(r.error=="baddel"){msgErr("dErr",ERR.baddel);return}throw r}
 cur=null;pin=null;meds=[];pushOK=false;clearSess();try{localStorage.removeItem("msr_last")}catch(e){}
-dOpen(3);show()}).catch(fail).then(function(){b.disabled=false})};
+setHold(false);dOpen(3);show()}).catch(fail).then(function(){b.disabled=false})};
 $("d3ok").onclick=function(){dClose();setMode("create");show()};
 $("dcode").oninput=function(){this.value=this.value.replace(/\D/g,"");msgErr("dErr","")};
 window.addEventListener("focus",gateCheck);document.addEventListener("visibilitychange",function(){if(!document.hidden)gateCheck()});try{navigator.permissions.query({name:"notifications"}).then(function(ps){ps.onchange=gateCheck})}catch(e){}
 
 try{var q=new URLSearchParams(location.search),qt=q.get("reset"),qi=(q.get("id")||"").toLowerCase();
 if(qt&&/^[a-f0-9]{32}$/.test(qt)&&/^[a-z0-9_.-]{3,30}$/.test(qi)){inLink=true;linkTok=qt;linkId=qi;$("spId").value=qi}}catch(e){}
-setMode("create");show();gateCheck();
-(function(){var s0=readSess();if(s0){rpc("msr_get_meds",{p_id:s0.id,p_pin:s0.pin}).then(function(r){if(r.error)throw r;enter(s0.id,s0.pin,r.meds)}).catch(function(){clearSess()})}else{clearSess()}})();
+addEyes();setMode("create");show();gateCheck();
+(function(){var s0=readSess();if(s0){rpc("msr_get_meds",{p_id:s0.id,p_pin:s0.pin}).then(function(r){if(r.error)throw r;enter(s0.id,s0.pin,r.meds);if(holdActive())dOpen(2)}).catch(function(){clearSess()})}else{clearSess()}})();
 })();
 </script>
 </body>
