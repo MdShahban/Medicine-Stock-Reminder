@@ -82,6 +82,11 @@ body.locked .wrap{display:none}
 .pw{position:relative}.pw input{padding-right:52px}
 .pw .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;box-shadow:none;border:0;padding:8px 10px;border-radius:8px;color:var(--mut);display:flex;align-items:center;cursor:pointer}
 .pw .eye:hover,.pw .eye:active{transform:translateY(-50%);box-shadow:none;color:var(--tx)}
+.pw.hasx input{padding-right:46px}.pw.hasx.haseye input{padding-right:92px}
+.pw .xbtn{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;box-shadow:none;border:0;padding:8px 10px;border-radius:8px;color:var(--mut);display:none;align-items:center;cursor:pointer}
+.pw.haseye .xbtn{right:44px}
+.pw.filled .xbtn{display:flex}
+.pw .xbtn:hover,.pw .xbtn:active{transform:translateY(-50%);box-shadow:none;color:var(--bad)}
 .hint{font-size:14px;color:var(--mut);margin:8px 0 0}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#121a16;border:1px solid var(--bad);color:var(--tx);padding:12px 16px;border-radius:12px;z-index:30;max-width:90%;display:none}
 </style>
@@ -348,11 +353,21 @@ function doLogout(){cur=null;pin=null;meds=[];clearSess();show()}
 var EYE_SHOW='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 var EYE_HIDE='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 19c-6.5 0-10-7-10-7a18.5 18.5 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
 function addEyes(){document.querySelectorAll('input[type="password"]').forEach(function(inp){
-var w=document.createElement("div");w.className="pw";inp.parentNode.insertBefore(w,inp);w.appendChild(inp);
+var w=document.createElement("div");w.className="pw haseye";inp.parentNode.insertBefore(w,inp);w.appendChild(inp);
 var b=document.createElement("button");b.type="button";b.className="eye";b.setAttribute("aria-label","Show PIN");b.innerHTML=EYE_SHOW;
 b.onclick=function(){var showing=inp.type==="text";inp.type=showing?"password":"text";b.innerHTML=showing?EYE_SHOW:EYE_HIDE;b.setAttribute("aria-label",showing?"Show PIN":"Hide PIN")};
 w.appendChild(b)})}
-function hidePins(){document.querySelectorAll(".pw input").forEach(function(i){i.type="password"});document.querySelectorAll(".pw .eye").forEach(function(b){b.innerHTML=EYE_SHOW;b.setAttribute("aria-label","Show PIN")})}
+var X_ICON='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg>';
+function refreshX(){document.querySelectorAll(".pw.hasx").forEach(function(w){var i=w.querySelector("input");w.classList.toggle("filled",!!(i&&i.value))})}
+function addClears(){document.querySelectorAll('input[type="text"],input[type="password"],input[type="number"]').forEach(function(inp){
+if(inp.readOnly)return;
+var w=inp.parentNode;
+if(!w.classList||!w.classList.contains("pw")){w=document.createElement("div");w.className="pw";inp.parentNode.insertBefore(w,inp);w.appendChild(inp)}
+w.classList.add("hasx");
+var b=document.createElement("button");b.type="button";b.className="xbtn";b.setAttribute("aria-label","Clear");b.innerHTML=X_ICON;
+b.onclick=function(){inp.value="";inp.dispatchEvent(new Event("input",{bubbles:true}));inp.focus();refreshX()};
+w.appendChild(b)});refreshX()}
+function hidePins(){document.querySelectorAll(".pw.haseye input").forEach(function(i){i.type="password"});document.querySelectorAll(".pw .eye").forEach(function(b){b.innerHTML=EYE_SHOW;b.setAttribute("aria-label","Show PIN")})}
 function updateNotifUI(){
 var c=$("notifCard"),t=$("nText");
 if(!cur||pushOK||!notifSupported()||Notification.permission!=="granted"){c.hidden=true;return}
@@ -378,8 +393,72 @@ window.addEventListener("focus",gateCheck);document.addEventListener("visibility
 
 try{var q=new URLSearchParams(location.search),qt=q.get("reset"),qi=(q.get("id")||"").toLowerCase();
 if(qt&&/^[a-f0-9]{32}$/.test(qt)&&/^[a-z0-9_.-]{3,30}$/.test(qi)){inLink=true;linkTok=qt;linkId=qi;$("spId").value=qi}}catch(e){}
-addEyes();setMode("create");show();gateCheck();
+addEyes();addClears();setInterval(refreshX,400);document.addEventListener("input",refreshX);setMode("create");show();gateCheck();
 (function(){var s0=readSess();if(s0){rpc("msr_get_meds",{p_id:s0.id,p_pin:s0.pin}).then(function(r){if(r.error)throw r;enter(s0.id,s0.pin,r.meds)}).catch(function(x){clearSess();if(x&&(x.error==="blocked"||x.error==="deleted")){setMode("search");$("uid").value=s0.id;authFail(x,s0.id)}})}else{clearSess()}})();
+})();
+</script>
+<script>
+/* Clear "please fill this first" messages for every form. Paste this whole block just above </body>. */
+(function(){
+var $=function(i){return document.getElementById(i)};
+function val(i){var e=$(i);return e?e.value.trim():""}
+function say(errId,msg,focusId){var e=$(errId);if(e){e.textContent=msg;e.hidden=false}var f=$(focusId);if(f)f.focus()}
+function clearErr(errId){var e=$(errId);if(e){e.textContent="";e.hidden=true}}
+function names(a){return a.length>1?a.slice(0,-1).join(", ")+" and "+a[a.length-1]:a[0]}
+function stop(e){e.preventDefault();e.stopImmediatePropagation()}
+var MISMATCH="Confirm PIN does not match your actual PIN. Please enter the same PIN in both boxes.";
+
+/* message box above the "Set new PIN" button */
+var setBtn=$("setPin");
+if(setBtn&&setBtn.parentNode){var sp=document.createElement("p");sp.className="err";sp.id="spErr";sp.hidden=true;setBtn.parentNode.insertBefore(sp,setBtn)}
+
+/* runs before the website's own button code */
+document.addEventListener("click",function(e){
+var b=e.target&&e.target.closest?e.target.closest("button"):null;
+if(!b)return;
+
+if(b.id==="goAuth"){
+  var create=!$("cpWrap").hidden,miss=[],ids=[];
+  if(!val("uid")){miss.push("ID");ids.push("uid")}
+  if(!$("pin").value){miss.push("PIN");ids.push("pin")}
+  if(create&&!$("pin2").value){miss.push("confirm PIN");ids.push("pin2")}
+  if(create&&!val("em")){miss.push("email ID");ids.push("em")}
+  if(miss.length){
+    stop(e);
+    var one={"ID":"Please enter your ID.","PIN":"Please enter your PIN.","confirm PIN":"Please confirm your PIN.","email ID":"Please enter your email ID."};
+    say("authErr",miss.length===1?one[miss[0]]:"Please fill in your "+names(miss)+" first.",ids[0]);
+    return;
+  }
+  if(create&&$("pin").value!==$("pin2").value){stop(e);say("authErr",MISMATCH,"pin2");return}
+  clearErr("authErr");
+}
+
+else if(b.id==="sendCode"){
+  var m2=[],i2=[];
+  if(!val("rid")){m2.push("ID");i2.push("rid")}
+  if(!val("rem")){m2.push("email ID");i2.push("rem")}
+  if(m2.length){
+    stop(e);
+    say("rsErr",m2.length===1?"Please enter your "+m2[0]+".":"Please fill in your ID and email ID first.",i2[0]);
+    return;
+  }
+  clearErr("rsErr");
+}
+
+else if(b.id==="setPin"){
+  var a=$("npin").value,c=$("npin2").value;
+  if(!a&&!c){stop(e);say("spErr","Please create your new PIN and confirm it.","npin");return}
+  if(!a){stop(e);say("spErr","Please create your new PIN.","npin");return}
+  if(!c){stop(e);say("spErr","Please confirm your new PIN.","npin2");return}
+  if(a!==c){stop(e);say("spErr",MISMATCH,"npin2");return}
+  clearErr("spErr");
+}
+},true);
+
+/* hide the message again as soon as the user types */
+["uid","pin","pin2","em"].forEach(function(i){var x=$(i);if(x)x.addEventListener("input",function(){clearErr("authErr")})});
+["rid","rem"].forEach(function(i){var x=$(i);if(x)x.addEventListener("input",function(){clearErr("rsErr")})});
+["npin","npin2"].forEach(function(i){var x=$(i);if(x)x.addEventListener("input",function(){clearErr("spErr")})});
 })();
 </script>
 </body>
